@@ -16,6 +16,7 @@ import com.aibabel.asr.onnx.translate.BilingualCallbackAdapter
 import com.aibabel.asr.onnx.translate.BilingualTranslateSdk
 import com.aibabel.voicetrans.R
 import com.aibabel.voicetrans.databinding.ActivityOfflineTransBinding
+import com.aibabel.voicetrans.offline.OfflinePrefs
 import com.aibabel.voicetrans.offline.OfflineTranslationManager
 
 /**
@@ -135,6 +136,15 @@ class OfflineTransActivity : AppCompatActivity() {
      * 真机麦克风需要人对着说话，脚本无法稳定复现。
      */
     private fun handleTestIntent(intent: android.content.Intent?) {
+        // 自动化场景下没有 UI 交互能力（部分设备禁用 shell 注入触摸），
+        // 允许用 extra 直接把离线开关打开，否则 bootstrap 会因 DISABLED 提前返回，
+        // 整个链路都跑不起来。只在带 test_* 参数时生效，不影响正常使用。
+        if (intent?.getBooleanExtra("test_enable", false) == true) {
+            if (!OfflinePrefs.isEnabled(this)) {
+                Log.i(TAG, "test_enable: 启用离线翻译")
+                OfflineTranslationManager.setEnabled(this, true)
+            }
+        }
         val path = intent?.getStringExtra("test_wav") ?: return
         val zhToId = (intent.getStringExtra("test_dir") ?: "zh").equals("zh", ignoreCase = true)
         val file = java.io.File(path)
@@ -159,7 +169,13 @@ class OfflineTransActivity : AppCompatActivity() {
                         Log.i(TAG, "test_wav start accepted=$ok")
                     }
 
-                    tries++ < 240 -> mainHandler.postDelayed(this, 1000L)
+                    tries++ < 240 -> {
+                        // 每 10 次打一条，避免刷屏；没这条日志说明 runner 根本没在跑
+                        if (tries % 10 == 1) {
+                            Log.i(TAG, "test_wav 等待模型就绪 tries=$tries state=${OfflineTranslationManager.current().state}")
+                        }
+                        mainHandler.postDelayed(this, 1000L)
+                    }
                     else -> Log.e(TAG, "test_wav 放弃：等待模型就绪超时")
                 }
             }

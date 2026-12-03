@@ -209,7 +209,9 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <!-- 标题行 + 开关 -->
+                    <!-- 标题行 + 开关。
+                         2026-12 产品决策：离线常开，开关只隐藏不删除——
+                         恢复入口时把 visibility 改回 visible 即可，逻辑全部保留。 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -230,7 +232,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:thumbTint="@color/accent_teal"
-                            android:trackTint="@color/bg_input" />
+                            android:trackTint="@color/bg_input"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <!-- 说明文字 -->
@@ -243,14 +246,13 @@
                         android:textColor="@color/text_hint"
                         android:textSize="13sp" />
 
-                    <!-- 状态区块（仅启用后显示） -->
+                    <!-- 状态区块（离线翻译常开，始终显示） -->
                     <LinearLayout
                         android:id="@+id/layoutOfflineStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:orientation="vertical"
-                        android:visibility="gone">
+                        android:orientation="vertical">
 
                         <View
                             android:layout_width="match_parent"
@@ -305,13 +307,15 @@
                             android:progressTint="@color/accent_teal"
                             android:visibility="gone" />
 
-                        <!-- 模型来源 -->
+                        <!-- 模型来源 + 服务地址：2026-12 起只隐藏入口、不删逻辑。
+                             恢复方式：两个 LinearLayout 各去掉 visibility="gone"。 -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:orientation="horizontal"
+                            android:visibility="gone">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -342,7 +346,7 @@
                                 android:textSize="12sp" />
                         </LinearLayout>
 
-                        <!-- 服务端地址：内置模式不需要，只在「服务端下载」时显示 -->
+                        <!-- 服务端地址：只在「服务端下载」模式下由代码显示 -->
                         <LinearLayout
                             android:id="@+id/layoutOfflineServer"
                             android:layout_width="match_parent"

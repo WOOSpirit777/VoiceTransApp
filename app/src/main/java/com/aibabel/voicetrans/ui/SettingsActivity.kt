@@ -58,6 +58,11 @@ class SettingsActivity : BaseVBActivityOpt<SettingsViewModel, ActivitySettingsBi
      *
      * 开关状态来自 [OfflinePrefs]，实际模型加载由 [OfflineTranslationManager] 负责；
      * 本页只做「展示 + 把用户操作转成 manager 调用」，不直接碰 SDK。
+     *
+     * 2026-12 产品决策：离线**常开**、来源**固定 APK 内置**——开关与
+     * 「模型来源 / 服务地址」两行的**入口已隐藏**（布局里 visibility="gone"），
+     * 但本方法的所有逻辑原样保留：恢复入口时把布局里对应视图的
+     * visibility 改回 visible 即可，不需要重写任何代码。
      */
     private fun initOfflineViews() {
         binding.switchOffline.isChecked = OfflinePrefs.isEnabled(this)

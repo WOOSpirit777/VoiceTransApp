@@ -342,6 +342,46 @@
                                 android:textSize="12sp" />
                         </LinearLayout>
 
+                        <!-- 服务端地址：内置模式不需要，只在「服务端下载」时显示 -->
+                        <LinearLayout
+                            android:id="@+id/layoutOfflineServer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/offline_server"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tvOfflineServer"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:ellipsize="middle"
+                                android:singleLine="true"
+                                android:textColor="@color/text_hint"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/btnOfflineServer"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@color/bg_input"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="@string/offline_server_edit"
+                                android:textColor="@color/accent_teal"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
                         <!-- 进入离线翻译界面 -->
                         <TextView
                             android:id="@+id/btnOpenOffline"

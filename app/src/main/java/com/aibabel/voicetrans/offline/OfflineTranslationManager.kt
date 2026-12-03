@@ -232,6 +232,25 @@ object OfflineTranslationManager {
         startLoading(ctx)
     }
 
+    /**
+     * 修改模型服务地址（仅 DOWNLOAD 模式有意义）。
+     *
+     * 换地址等价于换一套远端目录，必须重建：本地已装的模型是否命中缓存，
+     * 由 `content_version` 决定，与地址无关，因此同一份模型换了域名也不会重下。
+     */
+    @Synchronized
+    fun setServer(context: Context, url: String) {
+        appContext = context.applicationContext
+        val ctx = appContext ?: return
+        OfflinePrefs.setServer(ctx, url)
+        if (!OfflinePrefs.isEnabled(ctx)) return
+        // 内置模式根本不联网，改地址不需要重建，避免白等一次 200MB 拷贝校验。
+        if (OfflinePrefs.source(ctx) == OfflinePrefs.SOURCE_BUILTIN) return
+        releaseInternal("切换服务地址")
+        initStarted = false
+        startLoading(ctx)
+    }
+
     fun current(): Snapshot = snapshot
 
     fun isReady(): Boolean = snapshot.state == State.READY

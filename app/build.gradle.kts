@@ -48,6 +48,21 @@ android {
         dataBinding = true
     }
 
+    // 内置模型（APK assets）必须**不压缩**。
+    //
+    // AssetCopyInstaller 用 assets.openFd().length 拿源文件长度做「拷完对长度」校验，
+    // 而 AAPT 会把 assets 里的普通文件压进 zip，压缩后的条目没有可靠的 stored 长度，
+    // openFd 直接抛异常 → 长度退化为 null → 校验只能靠 sha256（要整读一遍，慢），
+    // 更糟的是部分 ROM 上 openFd 对压缩条目直接失败，拷贝会中途抛 IOException。
+    //
+    // onnx 是模型主文件（几百 MB，压缩率低），spm 是 SentencePiece 词表，
+// txt 是 tokens、json 是 model.json 清单：全部按扩展名排除压缩。
+    // model.json 虽然只有几百字节，但它决定 IsByteBPE 判定与文件角色，
+    // 必须能 openFd；否则 assetsSize() 会退化成「整读一遍计数」。
+    androidResources {
+        noCompress += listOf("onnx", "spm", "model", "txt", "json")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

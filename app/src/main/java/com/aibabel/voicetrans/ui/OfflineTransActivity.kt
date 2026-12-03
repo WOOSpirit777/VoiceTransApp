@@ -105,6 +105,23 @@ class OfflineTransActivity : AppCompatActivity() {
         handleTestIntent(intent)
     }
 
+    /**
+     * 复跑测试通道。
+     *
+     * 页面已经在栈顶时，`am start` 只会把它提到前台而不走 onCreate，
+     * 没有这个方法就永远只能用第一次带进来的音频，回归脚本没法复用同一个页面。
+     * 只处理 test_* 参数，正常启动（无 extra）时什么都不做。
+     */
+    override fun onNewIntent(intent: android.content.Intent?) {
+        super.onNewIntent(intent)
+        // 更新 Activity 持有的 intent，避免后续 getIntent() 拿到旧的那份
+        setIntent(intent)
+        if (intent?.getStringExtra("test_wav") != null) {
+            Log.i(TAG, "onNewIntent: 复跑 test_wav")
+            handleTestIntent(intent)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         // 打开副屏 + 显示 Presentation（内部有 500ms 延时与失败重试）。
@@ -143,6 +160,30 @@ class OfflineTransActivity : AppCompatActivity() {
             if (!OfflinePrefs.isEnabled(this)) {
                 Log.i(TAG, "test_enable: 启用离线翻译")
                 OfflineTranslationManager.setEnabled(this, true)
+            }
+        }
+        // 自动化场景无法点设置页切模型来源，允许用 extra 指定：
+        //   --es test_source builtin      内置（默认）
+        //   --es test_source download     服务端下载
+        //   --es test_server http://x:8765  同时改服务地址
+        when (intent?.getStringExtra("test_source")?.lowercase()) {
+            "builtin" -> if (OfflinePrefs.source(this) != OfflinePrefs.SOURCE_BUILTIN) {
+                Log.i(TAG, "test_source: 切到 APK 内置")
+                OfflinePrefs.setSource(this, OfflinePrefs.SOURCE_BUILTIN)
+                OfflineTranslationManager.setSource(this, OfflinePrefs.SOURCE_BUILTIN)
+            }
+
+            "download" -> if (OfflinePrefs.source(this) != OfflinePrefs.SOURCE_DOWNLOAD) {
+                Log.i(TAG, "test_source: 切到服务端下载")
+                OfflinePrefs.setSource(this, OfflinePrefs.SOURCE_DOWNLOAD)
+                OfflineTranslationManager.setSource(this, OfflinePrefs.SOURCE_DOWNLOAD)
+            }
+        }
+        intent?.getStringExtra("test_server")?.takeIf { it.isNotBlank() }?.let { url ->
+            if (OfflinePrefs.server(this) != url) {
+                Log.i(TAG, "test_server: $url")
+                OfflinePrefs.setServer(this, url)
+                OfflineTranslationManager.setServer(this, url)
             }
         }
         val path = intent?.getStringExtra("test_wav") ?: return

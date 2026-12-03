@@ -92,6 +92,9 @@ class SettingsActivity : BaseVBActivityOpt<SettingsViewModel, ActivitySettingsBi
             ToastUtil.showShort(getString(R.string.offline_source_changed))
         }
 
+        // 服务端地址只在「服务端下载」模式下才有意义，内置模式直接整行隐藏。
+        binding.btnOfflineServer.setOnClickListener { showServerDialog() }
+
         binding.btnOpenOffline.setOnClickListener {
             if (!OfflineTranslationManager.isReady()) {
                 ToastUtil.showShort(getString(R.string.offline_waiting_model))
@@ -102,10 +105,44 @@ class SettingsActivity : BaseVBActivityOpt<SettingsViewModel, ActivitySettingsBi
     }
 
     private fun renderOfflineSource() {
-        binding.tvOfflineSource.text = when (OfflinePrefs.source(this)) {
-            OfflinePrefs.SOURCE_BUILTIN -> getString(R.string.offline_source_builtin)
-            else -> getString(R.string.offline_source_download)
+        val builtin = OfflinePrefs.source(this) == OfflinePrefs.SOURCE_BUILTIN
+        binding.tvOfflineSource.text = getString(
+            if (builtin) R.string.offline_source_builtin else R.string.offline_source_download
+        )
+        // 内置模式不需要服务器，整行隐藏避免用户误以为要配地址。
+        binding.layoutOfflineServer.visibility = if (builtin) View.GONE else View.VISIBLE
+        if (!builtin) binding.tvOfflineServer.text = OfflinePrefs.server(this)
+    }
+
+    /**
+     * 修改模型服务地址。
+     *
+     * 真实部署后地址因环境而异（内网 IP / 域名 / 端口），必须能在设备上改，
+     * 否则换一台服务器就得重新发版。保存后交给 manager 重新加载模型。
+     */
+    private fun showServerDialog() {
+        val input = android.widget.EditText(this).apply {
+            setText(OfflinePrefs.server(this@SettingsActivity))
+            hint = getString(R.string.offline_server_dialog_hint)
+            setSelection(text.length)
+            setPadding(48, 32, 48, 32)
         }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.offline_server_dialog_title)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val url = input.text?.toString()?.trim().orEmpty()
+                if (url.isEmpty()) {
+                    ToastUtil.showShort(getString(R.string.offline_server_empty))
+                    return@setPositiveButton
+                }
+                OfflinePrefs.setServer(this, url)
+                renderOfflineSource()
+                OfflineTranslationManager.setServer(this, url)
+                ToastUtil.showShort(getString(R.string.offline_server_saved))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** 把 manager 的状态快照映射成界面元素。 */

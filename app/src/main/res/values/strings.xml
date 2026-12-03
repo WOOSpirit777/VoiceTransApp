@@ -63,6 +63,12 @@
     <string name="offline_source_download">服务端下载</string>
     <string name="offline_source_builtin">APK 内置</string>
     <string name="offline_switch_source">切换</string>
+    <string name="offline_server">服务地址</string>
+    <string name="offline_server_edit">修改</string>
+    <string name="offline_server_dialog_title">模型服务地址</string>
+    <string name="offline_server_dialog_hint">http://192.168.1.10:8765</string>
+    <string name="offline_server_saved">已保存服务地址，正在重新加载</string>
+    <string name="offline_server_empty">地址不能为空</string>
     <string name="offline_toggle_on">已开启离线翻译，正在准备模型</string>
     <string name="offline_toggle_off">已关闭离线翻译，内存已释放</string>
     <string name="offline_source_changed">已切换模型来源，正在重新加载</string>

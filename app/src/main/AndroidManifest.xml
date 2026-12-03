@@ -59,6 +59,7 @@
             android:name=".ui.OfflineTransActivity"
             android:exported="true"
             android:screenOrientation="portrait"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
             android:name="com.aibabel.voicetrans.ui.BroadcastUrlActivity"

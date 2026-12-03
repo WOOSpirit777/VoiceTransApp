@@ -18,13 +18,19 @@ object OfflinePrefs {
 
     /**
      * 模型来源：
-     * - [SOURCE_DOWNLOAD]（默认）服务端下载，首次联网拉取，之后走本地缓存；
-     * - [SOURCE_BUILTIN]  APK 内置（assets），首次启动拷贝，零网络依赖。
+     * - [SOURCE_BUILTIN]（**默认**）APK 内置（assets），首次启动拷到私有目录，零网络依赖；
+     * - [SOURCE_DOWNLOAD] 服务端下载，首次联网拉取，之后走本地缓存。
+     *
+     * 默认选中内置的原因：翻译机常在境外/弱网环境使用，装完即用比「首启等 218MB 下载」
+     * 体验好得多；服务端改成备用/灰度通道，换模型时不必重新发版。
      */
     const val KEY_SOURCE = "offline_model_source"
 
     const val SOURCE_DOWNLOAD = 0
     const val SOURCE_BUILTIN = 1
+
+    /** 默认来源。老用户已存过值的不受影响（SharedPreferences 里已有键）。 */
+    private const val DEFAULT_SOURCE = SOURCE_BUILTIN
 
     /** 模型服务地址（DOWNLOAD 模式用）。留空则用 [DEFAULT_SERVER] 或最后一次成功的地址。 */
     const val KEY_SERVER = "offline_server"
@@ -40,7 +46,7 @@ object OfflinePrefs {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    fun source(context: Context): Int = prefs(context).getInt(KEY_SOURCE, SOURCE_DOWNLOAD)
+    fun source(context: Context): Int = prefs(context).getInt(KEY_SOURCE, DEFAULT_SOURCE)
 
     fun setSource(context: Context, source: Int) {
         prefs(context).edit().putInt(KEY_SOURCE, source).apply()

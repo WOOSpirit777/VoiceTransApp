@@ -19,7 +19,6 @@
         <View
             android:layout_width="443dp"
             android:layout_height="200dp"
-            android:background="@drawable/bg_offline_glow"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintStart_toStartOf="parent"/>
     <!-- ========== 顶部标题栏 ========== -->

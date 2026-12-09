@@ -49,23 +49,23 @@ class SecondaryPresentation(outerContext: Context, display: Display) : Presentat
             return
         }
 
-        val displayLang = if (mode == 1) "zh" else "id"
+        // mode=0: 印尼语, mode=1: 中文, mode=2: 英文
+        val displayLang = when (mode) {
+            1 -> "zh"
+            2 -> "en"
+            else -> "id"
+        }
         val langLabel = getLangLabel(sourceLang, displayLang) + " → " + getLangLabel(targetLang, displayLang)
         tvLangLabel!!.text = langLabel
 
-        // 根据mode和语言标识决定显示哪个语言的文本
-        // mode=0: 显示印尼语
-        // mode=1: 显示中文
-        val waitingResId = if (mode == 1) R.string.waiting_for_chinese else R.string.waiting_for_indonesian
-        val textToShow = if (mode == 1) {
-            if (sourceLang == "zh") sourceText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
-            else if (targetLang == "zh") targetText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
-            else LanguageUtils.getStringByLang(context, displayLang, waitingResId)
-        } else {
-            if (sourceLang == "id") sourceText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
-            else if (targetLang == "id") targetText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
-            else LanguageUtils.getStringByLang(context, displayLang, waitingResId)
+        val waitingResId = when (displayLang) {
+            "zh" -> R.string.waiting_for_chinese
+            "en" -> R.string.waiting_for_english
+            else -> R.string.waiting_for_indonesian
         }
+        val textToShow = if (sourceLang == displayLang) sourceText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
+        else if (targetLang == displayLang) targetText ?: LanguageUtils.getStringByLang(context, displayLang, waitingResId)
+        else LanguageUtils.getStringByLang(context, displayLang, waitingResId)
 
         contentTextView!!.text = textToShow
 
@@ -75,7 +75,11 @@ class SecondaryPresentation(outerContext: Context, display: Display) : Presentat
     }
 
     fun clearContent(mode: Int = 0) {
-        val displayLang = if (mode == 1) "zh" else "id"
+        val displayLang = when (mode) {
+            1 -> "zh"
+            2 -> "en"
+            else -> "id"
+        }
         contentTextView?.text = LanguageUtils.getStringByLang(context, displayLang, R.string.waiting_for_translation)
         tvLangLabel?.text = LanguageUtils.getStringByLang(context, displayLang, R.string.translation_result)
     }

@@ -12,9 +12,12 @@ import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.Spinner
 import androidx.core.widget.NestedScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -52,6 +55,7 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
     private lateinit var btnSecondaryScreen: Button
     private lateinit var bottomContainerS2t: LinearLayout
     private lateinit var bottomContainerS2s: LinearLayout
+    private lateinit var spinnerTranslationPair: Spinner
 
     private lateinit var chatAdapter: ChatAdapter
     private lateinit var prefs: SharedPreferences
@@ -60,6 +64,7 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
     private lateinit var translateHelper: TranslateHelper
     private lateinit var modeChangeReceiver: BroadcastReceiver
     private lateinit var sessionModeReceiver: BroadcastReceiver
+    private lateinit var translationPairReceiver: BroadcastReceiver
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -79,7 +84,9 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
         // onStart() 已经处理了副屏检测，这里不再重复
         registerReceiver(modeChangeReceiver, IntentFilter(SettingsActivity.ACTION_SECONDARY_MODE_CHANGED))
         registerReceiver(sessionModeReceiver, IntentFilter(SettingsActivity.ACTION_SESSION_MODE_CHANGED))
+        registerReceiver(translationPairReceiver, IntentFilter(SettingsActivity.ACTION_TRANSLATION_PAIR_CHANGED))
         updateSessionMode()
+        updateS2tTargetButton(prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID))
         updateS2sButtonText()
     }
 
@@ -87,7 +94,7 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
         super.onPause()
         unregisterReceiver(modeChangeReceiver)
         unregisterReceiver(sessionModeReceiver)
-//        displayManager.dismissPresentation()
+        unregisterReceiver(translationPairReceiver)
     }
 
     override fun onDestroy() {
@@ -178,6 +185,41 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
         btnSecondaryScreen = binding.btnSecondaryScreen
         bottomContainerS2t = binding.bottomContainerS2t
         bottomContainerS2s = binding.bottomContainerS2s
+        spinnerTranslationPair = binding.spinnerTranslationPair
+
+        // 初始化翻译语言对下拉选择器
+        val pairOptions = arrayOf(getString(R.string.pair_zh_id), getString(R.string.pair_zh_en))
+        val pairAdapter = ArrayAdapter(this, R.layout.item_spinner_pair, pairOptions)
+        pairAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown_pair)
+        spinnerTranslationPair.adapter = pairAdapter
+        val currentPair = prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID)
+        spinnerTranslationPair.setSelection(if (currentPair == SettingsActivity.PAIR_ZH_EN) 1 else 0, false)
+        spinnerTranslationPair.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val newPair = if (position == 1) SettingsActivity.PAIR_ZH_EN else SettingsActivity.PAIR_ZH_ID
+                val oldPair = prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID)
+                if (newPair == oldPair) return
+                prefs.edit().putString(SettingsActivity.KEY_TRANSLATION_PAIR, newPair).apply()
+                // 语言对切换时，重置副屏模式为非中文模式（印尼语或英文）
+                val newMode = if (newPair == SettingsActivity.PAIR_ZH_EN) SettingsActivity.MODE_ENGLISH else SettingsActivity.MODE_INDONESIAN
+                prefs.edit().putInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, newMode).apply()
+                // 更新S2T右侧按钮
+                updateS2tTargetButton(newPair)
+                // 更新S2S按钮文本
+                updateS2sButtonText()
+                // 通知副屏和TranslateHelper
+                displayManager.setMode(newMode)
+                displayManager.showPresentation(newMode)
+                translateHelper.updateLanguageInManager()  // 更新WebSocket的目标语言
+                translateHelper.updateMainDisplayLanguage()
+                translateHelper.clearDisplay()
+                // 广播通知设置页
+                val intent = Intent(SettingsActivity.ACTION_TRANSLATION_PAIR_CHANGED)
+                intent.putExtra(SettingsActivity.EXTRA_TRANSLATION_PAIR, newPair)
+                sendBroadcast(intent)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         chatAdapter = ChatAdapter()
         binding.rvChat.layoutManager = LinearLayoutManager(this)
@@ -239,7 +281,19 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
             }
         }
 
+        translationPairReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == SettingsActivity.ACTION_TRANSLATION_PAIR_CHANGED) {
+                    val pair = intent?.getStringExtra(SettingsActivity.EXTRA_TRANSLATION_PAIR) ?: SettingsActivity.PAIR_ZH_ID
+                    spinnerTranslationPair.setSelection(if (pair == SettingsActivity.PAIR_ZH_EN) 1 else 0, false)
+                    updateS2tTargetButton(pair)
+                    updateS2sButtonText()
+                }
+            }
+        }
+
         updateSessionMode()
+        updateS2tTargetButton(prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID))
         updateS2sButtonText()
     }
 
@@ -261,8 +315,10 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
 
         btnIndonesian.setOnClickListener {
             if (!translateHelper.isRecording()) {
-                translateHelper.setCurrentLang(Constants.LANG_ID)
-                updateLanguageButtons(Constants.LANG_ID)
+                val pair = prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID)
+                val targetLang = if (pair == SettingsActivity.PAIR_ZH_EN) Constants.LANG_EN else Constants.LANG_ID
+                translateHelper.setCurrentLang(targetLang)
+                updateLanguageButtons(targetLang)
             }
         }
 
@@ -356,7 +412,16 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
         btnIndonesian.backgroundTintList = ContextCompat.getColorStateList(this, R.color.gray)
         when (selectedLang) {
             Constants.LANG_ZH -> btnChinese.backgroundTintList = ContextCompat.getColorStateList(this, R.color.primary)
-            Constants.LANG_ID -> btnIndonesian.backgroundTintList = ContextCompat.getColorStateList(this, R.color.primary)
+            Constants.LANG_ID, Constants.LANG_EN -> btnIndonesian.backgroundTintList = ContextCompat.getColorStateList(this, R.color.primary)
+        }
+    }
+
+    /** 根据翻译语言对更新S2T模式右侧按钮文本 */
+    private fun updateS2tTargetButton(pair: String?) {
+        if (pair == SettingsActivity.PAIR_ZH_EN) {
+            btnIndonesian.text = getString(R.string.english)
+        } else {
+            btnIndonesian.text = getString(R.string.indonesian)
         }
     }
 
@@ -373,26 +438,44 @@ class MainActivity : BaseVBRefreshActivityOpt<MainViewModel, ActivityMainBinding
 
     private fun updateS2sButtonText() {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        if (secondaryMode == SettingsActivity.MODE_INDONESIAN) {
-            btnMainScreen.text = getString(R.string.chinese)
-            btnSecondaryScreen.text = getString(R.string.indonesian)
-        } else {
-            btnMainScreen.text = getString(R.string.indonesian)
-            btnSecondaryScreen.text = getString(R.string.chinese)
+        when (secondaryMode) {
+            SettingsActivity.MODE_INDONESIAN -> {
+                btnMainScreen.text = getString(R.string.chinese)
+                btnSecondaryScreen.text = getString(R.string.indonesian)
+            }
+            SettingsActivity.MODE_ENGLISH -> {
+                btnMainScreen.text = getString(R.string.chinese)
+                btnSecondaryScreen.text = getString(R.string.english)
+            }
+            else -> {
+                btnMainScreen.text = if (prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID) == SettingsActivity.PAIR_ZH_EN)
+                    getString(R.string.english) else getString(R.string.indonesian)
+                btnSecondaryScreen.text = getString(R.string.chinese)
+            }
         }
     }
 
     private fun getMainScreenLang(): String {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        return if (secondaryMode == SettingsActivity.MODE_INDONESIAN) Constants.LANG_ZH else Constants.LANG_ID
+        return when (secondaryMode) {
+            SettingsActivity.MODE_CHINESE -> {
+                val pair = prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID)
+                if (pair == SettingsActivity.PAIR_ZH_EN) Constants.LANG_EN else Constants.LANG_ID
+            }
+            else -> Constants.LANG_ZH
+        }
     }
 
     private fun getSecondaryScreenLang(): String {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        return if (secondaryMode == SettingsActivity.MODE_INDONESIAN) Constants.LANG_ID else Constants.LANG_ZH
+        return when (secondaryMode) {
+            SettingsActivity.MODE_CHINESE -> Constants.LANG_ZH
+            SettingsActivity.MODE_ENGLISH -> Constants.LANG_EN
+            else -> Constants.LANG_ID
+        }
     }
 
-    private fun animateButtonPress(button: android.widget.Button, recording: Boolean) {
+    private fun animateButtonPress(button: Button, recording: Boolean) {
         button.animate()
             .scaleX(if (recording) 0.85f else 0.95f)
             .scaleY(if (recording) 0.85f else 0.95f)

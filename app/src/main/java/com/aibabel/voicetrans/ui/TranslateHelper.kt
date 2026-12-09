@@ -168,7 +168,7 @@ class TranslateHelper(
         sendManager.setSessionId(currentSessionId)
 
         // 创建数据库会话记录
-        val targetLang = if (Constants.LANG_ZH == currentLang) Constants.LANG_ID else Constants.LANG_ZH
+        val targetLang = getTargetLangByCurrent()
         scope.launch {
             sessionRepository.createSession(currentSessionId, currentLang, targetLang)
         }
@@ -181,7 +181,7 @@ class TranslateHelper(
 
         currentMessage = ChatMessage()
         currentMessage!!.sourceLang = currentLang
-        currentMessage!!.targetLang = if (Constants.LANG_ZH == currentLang) Constants.LANG_ID else Constants.LANG_ZH
+        currentMessage!!.targetLang = getTargetLangByCurrent()
         chatAdapter.addMessage(currentMessage!!)
         scrollToBottom()
 
@@ -322,10 +322,12 @@ class TranslateHelper(
     }
 
     fun updateMainDisplayLanguage() {
-        val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        val mainShowChinese = secondaryMode == SettingsActivity.MODE_INDONESIAN
-        val mainDisplayLang = if (mainShowChinese) "zh" else "id"
-        val labelResId = if (mainShowChinese) R.string.chinese else R.string.indonesian
+        val mainDisplayLang = getMainDisplayLang()
+        val labelResId = when (mainDisplayLang) {
+            "zh" -> R.string.chinese
+            "en" -> R.string.english
+            else -> R.string.indonesian
+        }
         tvMainDisplayLang.text = LanguageUtils.getStringByLang(activity, mainDisplayLang, labelResId)
     }
 
@@ -406,7 +408,7 @@ class TranslateHelper(
                 recordingContainer.visibility = View.GONE
                 onStatusUpdate("连接错误: $error", 0xFFFFEBEE.toInt(), 0xFFC62828.toInt())
                 Log.e(TAG, "WebSocket error: $error")
-                Toast.makeText(activity, "连接异常: $error", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(activity, "连接异常: $error", Toast.LENGTH_SHORT).show()
                 isRecording = false
                 isProcessing.set(false)
                 tvRecordHint.text = "连接失败，点击按钮重试"
@@ -727,19 +729,32 @@ class TranslateHelper(
 
     // ==================== 工具方法 ====================
 
+    /** 根据翻译语言对获取非中文语言代码 */
+    private fun getNonChineseLang(): String {
+        val pair = prefs.getString(SettingsActivity.KEY_TRANSLATION_PAIR, SettingsActivity.PAIR_ZH_ID)
+        return if (pair == SettingsActivity.PAIR_ZH_EN) Constants.LANG_EN else Constants.LANG_ID
+    }
+
+    /** 根据当前语言和翻译语言对推导目标语言 */
+    private fun getTargetLangByCurrent(): String {
+        val nonChineseLang = getNonChineseLang()
+        return if (Constants.LANG_ZH == currentLang) nonChineseLang else Constants.LANG_ZH
+    }
+
     private fun getMainDisplayLang(): String {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        val mainShowChinese = secondaryMode == SettingsActivity.MODE_INDONESIAN
-        return if (mainShowChinese) "zh" else "id"
+        return when (secondaryMode) {
+            SettingsActivity.MODE_CHINESE -> getNonChineseLang()
+            else -> "zh"
+        }
     }
 
     private fun getMainString(resId: Int): String {
         return LanguageUtils.getStringByLang(activity, getMainDisplayLang(), resId)
     }
 
-    private fun updateLanguageInManager() {
-        val targetLang = if (Constants.LANG_ZH == currentLang) Constants.LANG_ID else Constants.LANG_ZH
-        webSocketManager.setLanguage(currentLang, targetLang)
+    fun updateLanguageInManager() {
+        webSocketManager.setLanguage(currentLang, getTargetLangByCurrent())
     }
 
     fun updateSecondScreen() {
@@ -753,19 +768,15 @@ class TranslateHelper(
 
     private fun updateMainDisplay(sourceText: String?, targetText: String?, sourceLang: String?, targetLang: String?) {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        val mainShowChinese = secondaryMode == SettingsActivity.MODE_INDONESIAN
-        val mainDisplayLang = if (mainShowChinese) "zh" else "id"
-        val waitingResId = if (mainShowChinese) R.string.waiting_for_chinese else R.string.waiting_for_indonesian
+        val mainDisplayLang = getMainDisplayLang()
+        val mainLangCode = mainDisplayLang
+        val waitingResId = if (mainDisplayLang == "zh") R.string.waiting_for_chinese
+                           else if (mainDisplayLang == "en") R.string.waiting_for_english
+                           else R.string.waiting_for_indonesian
 
-        val textToShow = if (mainShowChinese) {
-            if (sourceLang == "zh") sourceText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-            else if (targetLang == "zh") targetText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-            else LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-        } else {
-            if (sourceLang == "id") sourceText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-            else if (targetLang == "id") targetText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-            else LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
-        }
+        val textToShow = if (sourceLang == mainLangCode) sourceText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
+        else if (targetLang == mainLangCode) targetText ?: LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
+        else LanguageUtils.getStringByLang(activity, mainDisplayLang, waitingResId)
 
         tvMainDisplayText.text = textToShow
         // 防抖滚动：取消上一次未执行的滚动，延迟50ms后执行平滑滚动
@@ -778,17 +789,14 @@ class TranslateHelper(
 
     fun clearDisplay() {
         val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        val mainShowChinese = secondaryMode == SettingsActivity.MODE_INDONESIAN
-        val mainDisplayLang = if (mainShowChinese) "zh" else "id"
+        val mainDisplayLang = getMainDisplayLang()
         tvMainDisplayText.text = LanguageUtils.getStringByLang(activity, mainDisplayLang, R.string.start_translation)
         secondaryDisplayManager.clearContent(secondaryMode)
         chatAdapter.clear()
     }
 
     private fun clearMainDisplay() {
-        val secondaryMode = prefs.getInt(SettingsActivity.KEY_SECONDARY_SCREEN_MODE, SettingsActivity.MODE_INDONESIAN)
-        val mainShowChinese = secondaryMode == SettingsActivity.MODE_INDONESIAN
-        val mainDisplayLang = if (mainShowChinese) "zh" else "id"
+        val mainDisplayLang = getMainDisplayLang()
         tvMainDisplayText.text = LanguageUtils.getStringByLang(activity, mainDisplayLang, R.string.waiting_for_translation)
     }
 

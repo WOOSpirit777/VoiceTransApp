@@ -36,7 +36,13 @@
     <string name="clearing">Membersihkan...</string>
     <string name="chinese">Mandarin</string>
     <string name="indonesian">Indonesia</string>
+    <string name="english">English</string>
     <string name="clear">Hapus</string>
+    <string name="translation_pair">Pasangan Bahasa</string>
+    <string name="pair_zh_id">Mandarin ↔ Indonesia</string>
+    <string name="pair_zh_en">Mandarin ↔ English</string>
+    <string name="secondary_screen_mode_english">Tampilkan English</string>
+    <string name="waiting_for_english">Menunggu konten English...</string>
     <string name="session_mode">Mode Sesi</string>
     <string name="session_mode_s2s">Mode Komunikasi</string>
     <string name="session_mode_s2t">Tafsir Simultan</string>
